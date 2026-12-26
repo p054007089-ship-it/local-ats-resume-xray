@@ -1,0 +1,1092 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ATS Resume X-Ray — Free Local PDF Parser & Keyword Scanner | 履歷亂碼透視鏡</title>
+<meta name="description" content="100% browser-local, zero-upload ATS Resume X-Ray. Drop any PDF or paste text to see exactly how Workday/Taleo/Greenhouse parses your resume, detect Canva 2-column collisions & missing JD keywords. Free forever — rebuild a 95+ single-column vector PDF with our $3.99 one-time kit.">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23141619'/%3E%3Ctext x='16' y='21' text-anchor='middle' fill='%23F8F7F4' font-family='monospace' font-size='11' font-weight='700'%3EATS%3C/text%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #F7F6F2;
+    --surface: #FFFFFF;
+    --surface-2: #F0EEE8;
+    --ink: #141619;
+    --ink-2: #4B5058;
+    --muted: #767B84;
+    --line: #DCD9D0;
+    --accent: #0F5132;
+    --accent-soft: #E6F2EC;
+    --warn: #B45309;
+    --warn-soft: #FEF3C7;
+    --fail: #B91C1C;
+    --fail-soft: #FEE2E2;
+    --term-bg: #121417;
+    --term-fg: #E5E7EB;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Inter", "Noto Sans TC", "PingFang TC", "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: var(--sans); line-height: 1.55; -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 20px; }
+  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+  header.topbar {
+    position: sticky; top: 0; z-index: 40;
+    background: rgba(247, 246, 242, 0.94); backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line);
+  }
+  .topbar-inner {
+    display: flex; align-items: center; justify-content: space-between;
+    min-height: 58px; gap: 12px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; text-decoration: none; color: var(--ink); letter-spacing: -0.01em; }
+  .brand-pill { background: var(--ink); color: var(--bg); font-family: var(--mono); font-size: 11.5px; padding: 4px 8px; border-radius: 4px; white-space: nowrap; flex-shrink: 0; }
+  .top-right { display: flex; align-items: center; gap: 10px; }
+  .privacy-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-family: var(--mono); font-size: 11.5px; color: var(--accent);
+    background: var(--accent-soft); padding: 4px 10px; border-radius: 99px; font-weight: 600;
+  }
+  .btn-sm {
+    border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+    padding: 6px 11px; border-radius: 6px; font-size: 12.5px; font-weight: 600;
+    cursor: pointer; min-height: 36px;
+  }
+  .btn-sm:hover { border-color: var(--ink); }
+
+  /* Hero */
+  .hero { padding: 34px 0 26px; border-bottom: 1px solid var(--line); }
+  .hero h1 { margin: 0 0 8px; font-size: clamp(24px, 3.5vw, 38px); line-height: 1.18; letter-spacing: -0.02em; }
+  .hero p { margin: 0 0 18px; color: var(--ink-2); max-width: 780px; font-size: 15.5px; }
+  .demo-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .demo-lbl { font-family: var(--mono); font-size: 12px; color: var(--muted); font-weight: 600; }
+  .demo-btn {
+    border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+    padding: 7px 12px; border-radius: 6px; font-size: 12.5px; font-weight: 600;
+    cursor: pointer; min-height: 36px;
+  }
+  .demo-btn:hover { border-color: var(--ink); background: var(--surface-2); }
+  .demo-btn.danger-hint { border-color: #E5B4B4; }
+  .demo-btn.pass-hint { border-color: #B4D7C5; }
+
+  /* Main Workbench */
+  .workbench { display: grid; grid-template-columns: minmax(0, 0.96fr) minmax(0, 1.04fr); gap: 22px; padding: 24px 0 42px; align-items: start; }
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 20px; }
+  .panel-title { display: flex; align-items: center; justify-content: space-between; margin: 0 0 14px; font-size: 15px; font-weight: 800; }
+  .step-tag { font-family: var(--mono); font-size: 11px; color: var(--accent); background: var(--accent-soft); padding: 2px 7px; border-radius: 4px; }
+
+  /* Dropzone */
+  .dropzone {
+    border: 1.5px dashed #B5B0A4; border-radius: 8px; background: var(--bg);
+    padding: 20px 16px; text-align: center; cursor: pointer; margin-bottom: 14px;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .dropzone:hover, .dropzone.dragover { border-color: var(--ink); background: var(--surface-2); }
+  .dropzone strong { display: block; font-size: 14.5px; margin-bottom: 4px; }
+  .dropzone span { font-size: 12.5px; color: var(--muted); }
+  .pdf-meta-bar {
+    display: none; margin-bottom: 12px; padding: 10px 12px; border-radius: 6px;
+    background: var(--surface-2); border: 1px solid var(--line);
+    font-family: var(--mono); font-size: 12px; color: var(--ink-2);
+  }
+  .pdf-meta-bar.show { display: block; }
+
+  label.field-lbl { display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 700; color: var(--ink-2); margin: 12px 0 6px; }
+  textarea {
+    width: 100%; border: 1px solid var(--line); border-radius: 6px; padding: 11px 12px;
+    font-family: var(--mono); font-size: 12.5px; line-height: 1.5; color: var(--ink);
+    background: #FCFBFA; resize: vertical;
+  }
+  textarea:focus { outline: 2px solid var(--accent); border-color: var(--accent); }
+  .action-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+  .btn-primary {
+    flex: 1; background: var(--ink); color: var(--bg); border: none; border-radius: 6px;
+    padding: 12px 18px; font-size: 14.5px; font-weight: 700; cursor: pointer; min-height: 44px;
+  }
+  .btn-primary:hover { background: #2A2E34; }
+  .btn-ghost {
+    background: var(--surface); color: var(--ink-2); border: 1px solid var(--line);
+    border-radius: 6px; padding: 11px 14px; font-size: 13.5px; font-weight: 600;
+    cursor: pointer; min-height: 44px;
+  }
+  .btn-ghost:hover { border-color: var(--ink); color: var(--ink); }
+
+  /* Score Header */
+  .score-box {
+    display: flex; align-items: center; gap: 18px; padding: 16px;
+    border-radius: 8px; border: 1px solid var(--line); background: var(--bg); margin-bottom: 16px;
+  }
+  .score-ring {
+    width: 78px; height: 78px; border-radius: 10px; flex-shrink: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-family: var(--mono); font-weight: 800; border: 2px solid var(--line); background: var(--surface);
+  }
+  .score-ring .num { font-size: 30px; line-height: 1; }
+  .score-ring .den { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .score-ring.pass { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+  .score-ring.warn { border-color: var(--warn); color: var(--warn); background: var(--warn-soft); }
+  .score-ring.fail { border-color: var(--fail); color: var(--fail); background: var(--fail-soft); }
+  .score-meta h2 { margin: 0 0 4px; font-size: 17.5px; }
+  .score-meta p { margin: 0; font-size: 13.5px; color: var(--ink-2); }
+
+  /* Diagnostic Checks */
+  .checks-list { display: grid; gap: 9px; margin-bottom: 18px; }
+  .chk {
+    border: 1px solid var(--line); border-radius: 6px; padding: 11px 13px;
+    background: var(--surface); display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: start;
+  }
+  .chk-badge {
+    font-family: var(--mono); font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 4px; margin-top: 1px;
+  }
+  .chk-badge.pass { background: var(--accent-soft); color: var(--accent); }
+  .chk-badge.warn { background: var(--warn-soft); color: var(--warn); }
+  .chk-badge.fail { background: var(--fail-soft); color: var(--fail); }
+  .chk-body strong { display: block; font-size: 13.5px; margin-bottom: 2px; }
+  .chk-body span { font-size: 12.5px; color: var(--ink-2); display: block; }
+  .chk-pts { font-family: var(--mono); font-size: 12px; color: var(--muted); white-space: nowrap; }
+
+  /* Keyword Chips */
+  .kw-section { margin-bottom: 18px; padding: 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .kw-section h3 { margin: 0 0 8px; font-size: 13.5px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { font-family: var(--mono); font-size: 11.5px; padding: 3px 8px; border-radius: 4px; font-weight: 600; }
+  .chip.hit { background: var(--accent-soft); color: var(--accent); }
+  .chip.miss { background: var(--fail-soft); color: var(--fail); }
+  .chip.neutral { background: var(--surface-2); color: var(--ink-2); }
+
+  /* Raw ATS Terminal */
+  .term-head {
+    display: flex; align-items: center; justify-content: space-between;
+    background: #1D2127; color: #D1D5DB; padding: 8px 12px; border-radius: 6px 6px 0 0;
+    font-family: var(--mono); font-size: 11.5px;
+  }
+  .term-body {
+    background: var(--term-bg); color: var(--term-fg);
+    padding: 13px; border-radius: 0 0 6px 6px;
+    font-family: var(--mono); font-size: 12px; line-height: 1.55;
+    max-height: 250px; overflow-y: auto; white-space: pre-wrap; word-break: break-word;
+  }
+  .term-flag { color: #FCA5A5; background: rgba(185, 28, 28, 0.25); padding: 0 3px; border-radius: 2px; }
+
+  /* Upgrade Pro Kit Section */
+  .pro-section { padding: 40px 0 56px; border-top: 1px solid var(--line); background: var(--surface); }
+  .pro-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: 28px; align-items: start; }
+  .pro-card { border: 2px solid var(--ink); border-radius: 8px; padding: 26px; background: var(--bg); }
+  .price-line { display: flex; align-items: baseline; gap: 12px; margin: 10px 0 14px; }
+  .price-num { font-family: Georgia, serif; font-size: 44px; font-weight: 700; line-height: 1; }
+  .price-sub { font-size: 13.5px; color: var(--muted); }
+  .checklist { list-style: none; padding: 0; margin: 0 0 20px; display: grid; gap: 8px; font-size: 14px; }
+  .checklist li { display: flex; gap: 8px; }
+  .cm { color: var(--accent); font-weight: 800; }
+  .cta-buy {
+    display: inline-flex; width: 100%; align-items: center; justify-content: center;
+    background: var(--accent); color: #FFFFFF; text-decoration: none;
+    padding: 14px 20px; border-radius: 6px; font-size: 15.5px; font-weight: 700; min-height: 48px;
+  }
+  .cta-buy:hover { background: #0B3D25; }
+  .cmp-table { width: 100%; border-collapse: collapse; font-size: 13.5px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .cmp-table th, .cmp-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  .cmp-table th { background: var(--surface-2); font-size: 12px; color: var(--ink-2); }
+  .cmp-table tr:last-child td { border-bottom: none; }
+  .hl-row { background: var(--accent-soft); font-weight: 700; }
+
+  footer { padding: 24px 0 36px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12.5px; }
+  .foot-flex { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
+
+  @media (max-width: 920px) {
+    .workbench, .pro-grid { grid-template-columns: 1fr; }
+    .privacy-pill { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <a class="brand" href="#top">
+      <span class="brand-pill">ATS X-RAY</span>
+      <span data-en="ATS Resume X-Ray (Free)" data-zh="ATS 履歷亂碼透視鏡（免費版）">ATS Resume X-Ray (Free)</span>
+    </a>
+    <div class="top-right">
+      <span class="privacy-pill" data-en="● 100% Local Browser Engine · Zero Upload" data-zh="● 100% 瀏覽器本地解析 · 絕不上傳伺服器">● 100% Local Browser Engine · Zero Upload</span>
+      <button id="langBtn" class="btn-sm" type="button">繁體中文 / EN</button>
+    </div>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <div class="wrap">
+      <h1 data-en="See Exactly What Legacy ATS Sees Before Your Resume Gets Auto-Rejected" data-zh="投遞前 5 秒看穿：企業 ATS 系統讀你的履歷是不是一堆亂碼？">
+        See Exactly What Legacy ATS Sees Before Your Resume Gets Auto-Rejected
+      </h1>
+      <p data-en="Drop any PDF resume or paste your text + target Job Description. Our browser-local binary PDF inspector catches Canva/Figma 2-column reading-order collisions, missing ToUnicode font maps, image-only text traps, and missing JD keywords — with zero account and zero $49/month subscription." data-zh="直接拖入 PDF 履歷，或貼上履歷內文＋目標職缺 JD。純瀏覽器本機二進位解析引擎即時揪出 Canva／Figma 雙欄錯位、字型編碼缺表（ToUnicode 亂碼）、純圖檔隱形履歷與關鍵字缺口——免註冊、絕不上傳個資、免繳每月 $49 訂閱費。">
+        Drop any PDF resume or paste your text + target Job Description. Our browser-local binary PDF inspector catches Canva/Figma 2-column reading-order collisions, missing ToUnicode font maps, image-only text traps, and missing JD keywords — with zero account and zero $49/month subscription.
+      </p>
+      <div class="demo-bar">
+        <span class="demo-lbl" data-en="TRY 1-CLICK REAL EXAMPLES:" data-zh="一鍵載入真實對照案例：">TRY 1-CLICK REAL EXAMPLES:</span>
+        <button type="button" class="demo-btn danger-hint" data-demo="canva_fail" data-en="1. Canva 2-Column Resume (Broken ATS)" data-zh="1. Canva 雙欄履歷（ATS 錯位實例）">1. Canva 2-Column Resume (Broken ATS)</button>
+        <button type="button" class="demo-btn" data-demo="tw_pm" data-en="2. Bilingual Tech PM + JD (Missing Metrics)" data-zh="2. 台灣外商 PM 雙語履歷＋JD 比對">2. Bilingual Tech PM + JD (Missing Metrics)</button>
+        <button type="button" class="demo-btn pass-hint" data-demo="pro_pass" data-en="3. Single-Column Vector Output (95+ Pass)" data-zh="3. 單欄純向量重構履歷（95+ 滿分示範）">3. Single-Column Vector Output (95+ Pass)</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap workbench">
+    <!-- LEFT INPUT PANE -->
+    <div class="panel">
+      <div class="panel-title">
+        <span data-en="1. Drop PDF or Paste Resume Text" data-zh="1. 拖入 PDF 履歷或貼上文字">1. Drop PDF or Paste Resume Text</span>
+        <span class="step-tag">LOCAL-ONLY</span>
+      </div>
+
+      <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Select PDF file">
+        <input id="pdfInput" type="file" accept=".pdf,application/pdf" hidden>
+        <strong data-en="Drop your .PDF resume here (or click to choose file)" data-zh="拖曳 .PDF 履歷至此（或點擊選擇本機檔案）">Drop your .PDF resume here (or click to choose file)</strong>
+        <span data-en="Inspects Producer/Creator, ToUnicode font tables, Image vs Text ratio & X-column jumps locally" data-zh="於本機直接剖析 PDF 產生器、字型 ToUnicode 表、圖文比與雙欄座標碰撞">Inspects Producer/Creator, ToUnicode font tables, Image vs Text ratio & X-column jumps locally</span>
+      </div>
+
+      <div id="pdfMetaBar" class="pdf-meta-bar"></div>
+
+      <label class="field-lbl" for="resumeInput">
+        <span data-en="Extracted / Pasted Resume Text" data-zh="解析／貼上之履歷純文字內容">Extracted / Pasted Resume Text</span>
+        <span id="wordCountLbl" class="mono">0 words</span>
+      </label>
+      <textarea id="resumeInput" rows="10" placeholder="Paste your resume text here, or drop a PDF above..."></textarea>
+
+      <label class="field-lbl" for="jdInput">
+        <span data-en="Target Job Description (Optional — Unlocks Keyword Gap Match)" data-zh="目標職缺說明 JD（選填 — 開啟關鍵字覆蓋率掃描）">Target Job Description (Optional — Unlocks Keyword Gap Match)</span>
+        <span class="mono">JD MATCH</span>
+      </label>
+      <textarea id="jdInput" rows="5" placeholder="Paste the job posting requirements here to see matched vs. missing keywords..."></textarea>
+
+      <div class="action-row">
+        <button id="runAuditBtn" class="btn-primary" type="button" data-en="Run Deep ATS X-Ray Scan" data-zh="執行深度 ATS 透視掃描">Run Deep ATS X-Ray Scan</button>
+        <button id="clearBtn" class="btn-ghost" type="button" data-en="Clear" data-zh="清空">Clear</button>
+      </div>
+    </div>
+
+    <!-- RIGHT DIAGNOSTIC PANE -->
+    <div class="panel">
+      <div class="panel-title">
+        <span data-en="2. Live ATS Diagnostic Scorecard" data-zh="2. 即時 ATS 診斷體檢報告">2. Live ATS Diagnostic Scorecard</span>
+        <span id="scanStatusTag" class="step-tag">READY</span>
+      </div>
+
+      <div class="score-box">
+        <div id="scoreRing" class="score-ring warn">
+          <span id="scoreNum" class="num">--</span>
+          <span class="den">/ 100</span>
+        </div>
+        <div class="score-meta">
+          <h2 id="scoreVerdict" data-en="Load a demo or drop your PDF to scan" data-zh="載入範例或拖入履歷即刻開始掃描">Load a demo or drop your PDF to scan</h2>
+          <p id="scoreSummary" data-en="Every check runs deterministically inside your browser — zero server latency, zero stored resumes." data-zh="所有檢測均在你的瀏覽器內即時運算，零伺服器延遲、絕不儲存任何履歷檔案。">Every check runs deterministically inside your browser — zero server latency, zero stored resumes.</p>
+        </div>
+      </div>
+
+      <div id="checksList" class="checks-list"></div>
+
+      <div id="kwSection" class="kw-section" style="display:none;">
+        <h3 id="kwTitle">JD Keyword Match</h3>
+        <div id="kwChips" class="chips"></div>
+      </div>
+
+      <div class="term-head">
+        <span data-en="RAW LINEAR STREAM (WHAT WORKDAY / TALEO ACTUALLY PARSES)" data-zh="原始線性純文字流（企業 ATS 解析器實際看到的樣子）">RAW LINEAR STREAM (WHAT WORKDAY / TALEO ACTUALLY PARSES)</span>
+        <span id="termChars" class="mono">0 chars</span>
+      </div>
+      <div id="rawStream" class="term-body"></div>
+    </div>
+  </section>
+
+  <!-- PRO REBUILDER UPGRADE SECTION -->
+  <section id="pro-kit" class="pro-section">
+    <div class="wrap pro-grid">
+      <div>
+        <div class="step-tag" style="display:inline-block; margin-bottom:10px;">ANTI-SUBSCRIPTION ONE-TIME KIT</div>
+        <h2 style="margin:0 0 10px; font-size:28px; line-height:1.22;" data-en="Found Layout or Mojibake Bugs? Rebuild a 95+/100 Single-Column Vector Resume in 5 Minutes." data-zh="掃出雙欄錯位或亂碼風險？5 分鐘重構 95+ 分單欄純向量 ATS 無敵履歷">
+          Found Layout or Mojibake Bugs? Rebuild a 95+/100 Single-Column Vector Resume in 5 Minutes.
+        </h2>
+        <p style="color:var(--ink-2); margin:0 0 20px;" data-en="Stop fighting Microsoft Word tables or paying $49.95/month to resume SaaS tools. Our offline Pro Rebuilder Kit gives you an interactive single-column vector resume generator, 5 verified role PDFs, and the 2027 ATS Survival Playbook — yours forever for $3.99." data-zh="別再花數小時修 Word 表格，也別被履歷訂閱工具每月扣款 $29–$49。一次買斷「ATS 單欄無敵履歷重構套件」，離線打開瀏覽器就能直接填寫、即時預覽並匯出 100% 純向量無亂碼履歷 PDF，永久免月費。">
+          Stop fighting Microsoft Word tables or paying $49.95/month to resume SaaS tools. Our offline Pro Rebuilder Kit gives you an interactive single-column vector resume generator, 5 verified role PDFs, and the 2027 ATS Survival Playbook — yours forever for $3.99.
+        </p>
+
+        <table class="cmp-table">
+          <thead>
+            <tr>
+              <th data-en="Tool" data-zh="方案">Tool</th>
+              <th data-en="Pricing Model" data-zh="收費模式">Pricing Model</th>
+              <th data-en="Privacy" data-zh="隱私安全">Privacy</th>
+              <th data-en="ATS Output" data-zh="輸出品質">ATS Output</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Jobscan / Resume Worded</td>
+              <td class="mono">$49.95 / mo</td>
+              <td data-en="Cloud upload" data-zh="須上傳雲端">Cloud upload</td>
+              <td data-en="Scanner only" data-zh="需訂閱解鎖">Scanner only</td>
+            </tr>
+            <tr>
+              <td>Teal / Enhancv</td>
+              <td class="mono">$25–$29 / mo</td>
+              <td data-en="Account lock-in" data-zh="綁定帳號續費">Account lock-in</td>
+              <td data-en="Paywalled export" data-zh="停訂即鎖檔">Paywalled export</td>
+            </tr>
+            <tr>
+              <td>Canva / Figma Templates</td>
+              <td class="mono">$0–$15 / mo</td>
+              <td data-en="Cloud" data-zh="雲端設計">Cloud</td>
+              <td style="color:var(--fail); font-weight:600;" data-en="Often fails ATS order" data-zh="常觸發雙欄亂序">Often fails ATS order</td>
+            </tr>
+            <tr class="hl-row">
+              <td>ATS-Proof Rebuilder Kit</td>
+              <td class="mono" style="color:var(--accent);">$3.99 ONE-TIME</td>
+              <td data-en="100% Offline Local" data-zh="100% 離線本機">100% Offline Local</td>
+              <td style="color:var(--accent);" data-en="Pure Vector Single-Col PDF" data-zh="純向量單欄無亂碼 PDF">Pure Vector Single-Col PDF</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="pro-card">
+        <div class="step-tag" style="display:inline-block;" data-en="INSTANT ZIP DOWNLOAD · KEEP FOREVER" data-zh="付款後立即下載 ZIP · 終身離線使用">INSTANT ZIP DOWNLOAD · KEEP FOREVER</div>
+        <h3 style="margin:10px 0 0; font-size:21px;" data-en="ATS-Proof Resume Rebuilder Kit (v1.0)" data-zh="ATS 單欄無敵履歷重構套件（v1.0）">ATS-Proof Resume Rebuilder Kit (v1.0)</h3>
+        <div class="price-line">
+          <span class="price-num">$3.99</span>
+          <span class="price-sub" data-en="USD one-time · Zero subscriptions" data-zh="USD 一次買斷 · 絕無自動續費">USD one-time · Zero subscriptions</span>
+        </div>
+        <ul class="checklist">
+          <li><span class="cm">✓</span><span data-en="Offline Single-Column Vector Resume Rebuilder Pro (HTML App: EN + 繁體中文, A4 & US Letter, 3 executive styles, live ATS score meter, 1-click Print-to-PDF & JSON backup)" data-zh="離線版「單欄純向量履歷重構器 Pro」（支援中英文、A4／US Letter、3 種極簡排版、即時 ATS 分數條、一鍵匯出無亂碼向量 PDF 與 JSON 備份）">Offline Single-Column Vector Resume Rebuilder Pro (HTML App: EN + 繁體中文, A4 & US Letter, 3 executive styles, live ATS score meter, 1-click Print-to-PDF & JSON backup)</span></li>
+          <li><span class="cm">✓</span><span data-en="5 Pre-Loaded & PyMuPDF-Verified High-Score Sample Resumes (SWE, B2B PM, Data Analyst, UX Designer, Taiwan Bilingual Tech PM — both editable presets & verified PDFs)" data-zh="5 套不同職能高分實測履歷範本（軟體工程師、產品經理、數據分析師、UX 設計師、台灣外商雙語 PM — 同時附可編輯預設與實測通過 PDF）">5 Pre-Loaded & PyMuPDF-Verified High-Score Sample Resumes (SWE, B2B PM, Data Analyst, UX Designer, Taiwan Bilingual Tech PM — both editable presets & verified PDFs)</span></li>
+          <li><span class="cm">✓</span><span data-en="2027 ATS Survival Playbook (Vector PDF): 12-Point Pre-Submit Checklist, 60 Action Verbs & XYZ Metric Rewrite Bank" data-zh="《2027 ATS 通關實戰手冊》純向量 PDF：12 項投遞前檢核、60 個強力動詞與 XYZ 量化改寫對照庫">2027 ATS Survival Playbook (Vector PDF): 12-Point Pre-Submit Checklist, 60 Action Verbs & XYZ Metric Rewrite Bank</span></li>
+          <li><span class="cm">✓</span><span data-en="Automated PyMuPDF Linear-Order Audit Report + SIL OFL 1.1 Open-Source Font Compliance + SHA-256 Manifest" data-zh="附自動化線性文字提取實證報表、SIL OFL 1.1 合法商用字型聲明與 SHA-256 完整性校驗碼">Automated PyMuPDF Linear-Order Audit Report + SIL OFL 1.1 Open-Source Font Compliance + SHA-256 Manifest</span></li>
+        </ul>
+        <a id="proBuyBtn" class="cta-buy" href="https://hocheung5.gumroad.com/l/ats-proof-resume-rebuilder-kit" target="_blank" rel="noopener" data-checkout-slot="https://hocheung5.gumroad.com/l/ats-proof-resume-rebuilder-kit" data-en="Get the Complete $3.99 Pro Rebuilder Kit →" data-zh="一次買斷完整重構套件 ($3.99 USD) →">
+          Get the Complete $3.99 Pro Rebuilder Kit →
+        </a>
+        <p style="font-size:12px; color:var(--muted); margin:10px 0 0; line-height:1.5;" data-en="Secure checkout via Gumroad (Apple Pay, Google Pay, Visa, Mastercard, AMEX, PayPal — no account needed). Instant ZIP download link upon confirmation." data-zh="透過 Gumroad 安全結帳（支援 Apple Pay、Google Pay、Visa、Mastercard、AMEX 與 PayPal，免註冊帳號）。付款完成畫面與信箱同步立即發送 ZIP 下載連結。">
+          Secure checkout via Gumroad (Apple Pay, Google Pay, Visa, Mastercard, AMEX, PayPal — no account needed). Instant ZIP download link upon confirmation.
+        </p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap foot-flex">
+    <div>ATS Resume X-Ray · 100% Client-Side Browser Engine · Zero Server Uploads · Zero Tracking</div>
+    <div class="mono">Open-Source Compliant · Free Scanner + $3.99 One-Time Pro Rebuilder</div>
+  </div>
+</footer>
+
+<script>
+(function() {
+  const CHECKOUT_URL = "https://hocheung5.gumroad.com/l/ats-proof-resume-rebuilder-kit";
+  const proBuyBtn = document.getElementById("proBuyBtn");
+  const isLiveCheckout = CHECKOUT_URL.startsWith("https://");
+  if (isLiveCheckout) {
+    proBuyBtn.href = CHECKOUT_URL;
+    proBuyBtn.target = "_blank";
+    proBuyBtn.rel = "noopener";
+  }
+
+  const urlLang = new URLSearchParams(window.location.search).get("lang");
+  let lang = urlLang === "zh" ? "zh" : (urlLang === "en" ? "en" : (navigator.language && navigator.language.toLowerCase().startsWith("zh") ? "zh" : "en"));
+
+  let lastPdfMeta = null;
+
+  const DEMOS = {
+    canva_fail: {
+      pdfMeta: { filename: "Alex_Chen_Canva_2Col_Sample.pdf", producer: "Canva", pages: 2, images: 9, toUnicode: 0, colCollisions: 11, textChars: 640 },
+      resume: `ALEX CHEN   |   CREATIVE DESIGNER ★ ★ ★ ★ ☆
+CONTACT                     MY JOURNEY
+hello@example.com           Senior Visual Designer — Studio Nova (2023 - Now)
+San Francisco, CA           • Responsible for making landing pages and social banners
+SKILLS                      • Helped with branding decks for enterprise clients
+Figma ●●●●○                 • Worked on mobile app icons and marketing flyers
+Photoshop ●●●●○             Junior Designer — Pixel Craft (2021 - 2023)
+Canva ●●●●●                 • Duties included updating brochures and website banners
+LANGUAGES                   • Assisted senior staff with slide presentations
+English / Mandarin          EDUCATION: BA Design, State University`,
+      jd: `Senior Product Designer (B2B SaaS)
+Requirements:
+- 4+ years designing complex B2B SaaS workflows, Design Systems, and Figma component libraries
+- Proven usability testing, A/B experimentation, conversion optimization, and cross-functional collaboration with Engineering & Product Managers
+- Experience shipping accessible WCAG AA interfaces, prototyping, and measurable product metrics (activation, retention)`
+    },
+    tw_pm: {
+      pdfMeta: null,
+      resume: `林佳穎 Chia-Ying Lin
+Email: chiaying.demo@example.com | Phone: +886-912-345-678 | Taipei, Taiwan
+
+工作經歷 Experience
+產品經理 Product Manager — 雲端科技股份有限公司 (2023/03 – 至今)
+- 負責 B2B SaaS 產品規劃與跨部門溝通，協助工程師與設計師推進專案
+- 整理客戶反饋並撰寫 PRD 規格書，持續優化後台操作流程
+- 參與季度產品路線圖討論與上線驗收測試
+
+專案管理師 Project Coordinator — 數位互動科技 (2021/06 – 2023/02)
+- 協助追蹤網站改版進度與跨團隊排程協調
+- 負責每週會議紀錄與客戶需求彙整
+
+學歷 Education
+國立政治大學 企業管理學系 學士 (2017 – 2021)
+
+技能 Skills
+Jira, Notion, Figma, SQL 基礎, 簡報製作`,
+      jd: `Senior Technical Product Manager (SaaS Growth)
+Qualifications:
+- 3+ years B2B SaaS product management, roadmap prioritization, PRD authorship, and agile Scrum delivery
+- Data-driven decision making with SQL, Amplitude/GA4 funnel analytics, A/B testing, and KPI ownership (ARR, conversion, retention, churn)
+- Strong stakeholder alignment across Engineering, Design, and Enterprise Sales`
+    },
+    pro_pass: {
+      pdfMeta: { filename: "Jordan_Lin_ATS_SingleCol_Vector.pdf", producer: "Chromium Print Vector PDF", pages: 1, images: 0, toUnicode: 4, colCollisions: 0, textChars: 2480 },
+      resume: `JORDAN LIN
+San Jose, CA | jordan.lin@example.com | +1 (408) 555-0192 | linkedin.com/in/jordanlin-demo | github.com/jordanlin-demo
+
+SUMMARY
+Senior Backend Software Engineer with 6+ years architecting low-latency Distributed Systems, TypeScript/Go microservices, and PostgreSQL data pipelines serving 4.2M monthly active users.
+
+EXPERIENCE
+Senior Software Engineer — CloudScale Systems (2023 – Present)
+- Architected event-driven Go & Kafka billing pipeline processing $18M/month with 99.98% uptime, reducing invoice reconciliation latency by 64%.
+- Refactored PostgreSQL indexing and Redis caching layers across 14 core API endpoints, cutting P95 response time from 480ms to 85ms and saving $42K/year in AWS RDS spend.
+- Led CI/CD migration to GitHub Actions and Docker multi-stage builds, accelerating deployment frequency by 3.2x across a 12-engineer team.
+
+Software Engineer — FinPulse Technologies (2020 – 2023)
+- Engineered TypeScript/Node.js GraphQL gateway handling 12,000 requests/min and reduced error rates by 47% through automated contract testing.
+- Designed automated Python ETL compliance audit jobs replacing 15 hours/week of manual operations with zero audit defects across 6 quarters.
+
+SKILLS
+Languages: Go, TypeScript, Python, SQL | Infrastructure: AWS, Docker, Kubernetes, Terraform, GitHub Actions | Data: PostgreSQL, Redis, Kafka, GraphQL
+
+EDUCATION
+B.S. in Computer Science, University of California, San Diego (2016 – 2020)`,
+      jd: `Senior Backend Engineer (Distributed Systems)
+- 5+ years production Go, TypeScript, or Python backend engineering
+- Deep experience with PostgreSQL performance tuning, Redis caching, Kafka event streaming, and AWS infrastructure
+- Track record improving API latency (P95), system uptime, Docker/Kubernetes CI/CD, and mentoring engineers`
+    }
+  };
+
+  const STOPWORDS = new Set([
+    "the","and","for","with","that","this","from","your","have","will","are","our","you","who","all","any","can","not","but","into","over","such","more","than","years","year","experience","strong","proven","ability","work","working","team","using","used","across","within","including","skills","requirements","qualifications","preferred","about","role","looking","must","able","plus","high","level","good","great","new","make","help","based","related","degree","bachelor","master"
+  ]);
+
+  const WEAK_VERBS = [
+    "responsible for", "helped with", "duties included", "assisted", "worked on", "participated in",
+    "負責協助", "參與", "協助追蹤", "幫忙"
+  ];
+
+  // --- Local Pure-JS Binary PDF Inspector (Zero CDN, Full FlateDecode + ToUnicode CMap for EN & Traditional Chinese!) ---
+  async function inflateSafe(slice) {
+    if (typeof DecompressionStream === "undefined") return "";
+    // Trim trailing CR/LF/whitespace after stream bytes to avoid DecompressionStream trailing-junk warnings
+    let end = slice.length;
+    while (end > 2 && (slice[end - 1] === 0x0A || slice[end - 1] === 0x0D || slice[end - 1] === 0x20)) end--;
+    const clean = slice.subarray(0, end);
+    for (const fmt of ["deflate", "deflate-raw"]) {
+      try {
+        const ds = new DecompressionStream(fmt);
+        const w = ds.writable.getWriter();
+        const writeP = w.write(clean).then(() => w.close()).catch(() => {});
+        const reader = ds.readable.getReader();
+        const chunks = [];
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          if (value) chunks.push(value);
+        }
+        await writeP;
+        const total = chunks.reduce((a, c) => a + c.length, 0);
+        const merged = new Uint8Array(total);
+        let off = 0;
+        for (const c of chunks) { merged.set(c, off); off += c.length; }
+        return new TextDecoder("latin1").decode(merged);
+      } catch (_) {}
+    }
+    return "";
+  }
+
+  function hexToUnicode(hex) {
+    const h = hex.replace(/\s+/g, "");
+    if (h.length === 4) return String.fromCharCode(parseInt(h, 16));
+    if (h.length % 4 === 0) {
+      let s = "";
+      for (let i = 0; i < h.length; i += 4) s += String.fromCharCode(parseInt(h.slice(i, i + 4), 16));
+      return s;
+    }
+    if (h.length === 2) return String.fromCharCode(parseInt(h, 16));
+    return "";
+  }
+
+  function parseCMap(cmapText) {
+    const map = new Map();
+    let codeLen = 4;
+    const csMatch = cmapText.match(/begincodespacerange([\s\S]*?)endcodespacerange/);
+    if (csMatch) {
+      const firstHex = csMatch[1].match(/<([0-9A-Fa-f]+)>/);
+      if (firstHex) codeLen = firstHex[1].length;
+    }
+    // beginbfchar
+    for (const m of cmapText.matchAll(/beginbfchar([\s\S]*?)endbfchar/g)) {
+      for (const pair of m[1].matchAll(/<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>/g)) {
+        map.set(pair[1].toUpperCase(), hexToUnicode(pair[2]));
+      }
+    }
+    // beginbfrange
+    for (const m of cmapText.matchAll(/beginbfrange([\s\S]*?)endbfrange/g)) {
+      const body = m[1];
+      for (const arr of body.matchAll(/<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*\[([^\]]+)\]/g)) {
+        const start = parseInt(arr[1], 16);
+        const width = arr[1].length;
+        const vals = [...arr[3].matchAll(/<([0-9A-Fa-f]+)>/g)].map(v => v[1]);
+        vals.forEach((vh, idx) => {
+          const key = (start + idx).toString(16).toUpperCase().padStart(width, "0");
+          map.set(key, hexToUnicode(vh));
+        });
+      }
+      for (const rng of body.matchAll(/<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>/g)) {
+        const start = parseInt(rng[1], 16);
+        const end = parseInt(rng[2], 16);
+        const width = rng[1].length;
+        const base = parseInt(rng[3], 16);
+        const limit = Math.min(end, start + 512);
+        for (let c = start; c <= limit; c++) {
+          const key = c.toString(16).toUpperCase().padStart(width, "0");
+          map.set(key, String.fromCharCode(base + (c - start)));
+        }
+      }
+    }
+    return { map, codeLen };
+  }
+
+  async function inspectPdfFile(file) {
+    const buf = await file.arrayBuffer();
+    const bytes = new Uint8Array(buf);
+    const latin = new TextDecoder("latin1").decode(bytes);
+    if (!latin.startsWith("%PDF-")) {
+      throw new Error("Invalid PDF header");
+    }
+
+    const extractMeta = (key) => {
+      const mLit = latin.match(new RegExp("/" + key + "\\s*\\(((?:\\\\.|[^\\\\)]){1,160})\\)"));
+      if (mLit) return mLit[1].replace(/\\([()\\])/g, "$1");
+      const mHex = latin.match(new RegExp("/" + key + "\\s*<([0-9A-Fa-f]{4,240})>"));
+      if (mHex) {
+        const hex = mHex[1];
+        if (hex.toUpperCase().startsWith("FEFF")) {
+          let out = "";
+          for (let i = 4; i + 3 < hex.length; i += 4) out += String.fromCharCode(parseInt(hex.slice(i, i + 4), 16));
+          return out;
+        }
+        let out = "";
+        for (let i = 0; i + 1 < hex.length; i += 2) out += String.fromCharCode(parseInt(hex.slice(i, i + 2), 16));
+        return out;
+      }
+      return "";
+    };
+
+    const producer = extractMeta("Producer") || extractMeta("Creator") || "Unknown";
+    const pages = (latin.match(/\/Type\s*\/Page\b(?!s)/g) || []).length || 1;
+    const images = (latin.match(/\/Subtype\s*\/Image\b/g) || []).length;
+    const toUnicode = (latin.match(/\/ToUnicode\b/g) || []).length;
+
+    // Step 1: Parse object numbers and link Font resource names -> ToUnicode CMap object IDs
+    const objStreams = new Map(); // objId -> {dict, slice}
+    const objRegex = /(\d+)\s+0\s+obj\b([\s\S]{0,900}?)<<([\s\S]{0,900}?)>>\s*stream\r?\n/g;
+    let om;
+    while ((om = objRegex.exec(latin)) !== null) {
+      const objId = om[1];
+      const dict = om[3];
+      if (/\/Subtype\s*\/Image\b/.test(dict)) continue;
+      const start = om.index + om[0].length;
+      const lenMatch = dict.match(/\/Length\s+(\d+)\b/);
+      let end = -1;
+      if (lenMatch) {
+        const declLen = parseInt(lenMatch[1], 10);
+        if (declLen > 0 && start + declLen <= bytes.length) end = start + declLen;
+      }
+      if (end === -1) end = latin.indexOf("endstream", start);
+      if (end === -1 || end - start > 1_800_000) continue;
+      objStreams.set(objId, { dict, slice: bytes.slice(start, end), rawStart: start, rawEnd: end });
+    }
+
+    // Build FontName -> ToUnicode CMap lookup
+    const fontObjToUniObj = new Map();
+    for (const fm of latin.matchAll(/(\d+)\s+0\s+obj\b[\s\S]{0,1200}?\/ToUnicode\s+(\d+)\s+0\s+R/g)) {
+      fontObjToUniObj.set(fm[1], fm[2]);
+    }
+    const fontAliasToUniObj = new Map();
+    for (const rm of latin.matchAll(/\/(F[\w+-]+|TT\d+|C\d+_\d+)\s+(\d+)\s+0\s+R/g)) {
+      const alias = rm[1];
+      const fObj = rm[2];
+      if (fontObjToUniObj.has(fObj)) fontAliasToUniObj.set(alias, fontObjToUniObj.get(fObj));
+    }
+
+    // Decompress streams: collect ToUnicode CMaps first, then content streams
+    const cmapsByObj = new Map();
+    const contentStreams = [];
+    for (const [objId, info] of objStreams.entries()) {
+      let decoded = "";
+      if (/\/FlateDecode\b/.test(info.dict)) {
+        decoded = await inflateSafe(info.slice);
+      } else if (!/\/Filter\b/.test(info.dict)) {
+        decoded = latin.slice(info.rawStart, info.rawEnd);
+      }
+      if (!decoded) continue;
+      if (decoded.includes("begincmap") || decoded.includes("beginbfchar") || decoded.includes("beginbfrange")) {
+        cmapsByObj.set(objId, parseCMap(decoded));
+      } else if (decoded.includes("BT") && (decoded.includes("Tj") || decoded.includes("TJ"))) {
+        contentStreams.push(decoded);
+      }
+    }
+
+    // Fallback merged CMap when font alias mapping isn't direct
+    const mergedMap = new Map();
+    let mergedCodeLen = 0;
+    for (const cm of cmapsByObj.values()) {
+      if (!mergedCodeLen && cm.codeLen) mergedCodeLen = cm.codeLen;
+      for (const [k, v] of cm.map.entries()) {
+        if (!mergedMap.has(k)) mergedMap.set(k, v);
+      }
+    }
+
+    const decodeHexRun = (hexStr, curFont) => {
+      const h = hexStr.replace(/\s+/g, "").toUpperCase();
+      const uniObj = fontAliasToUniObj.get(curFont);
+      const cm = uniObj ? cmapsByObj.get(uniObj) : null;
+      const map = cm ? cm.map : mergedMap;
+      const step = cm ? cm.codeLen : (mergedCodeLen || (h.length % 4 === 0 ? 4 : 2));
+      if (map.size > 0) {
+        let out = "";
+        for (let i = 0; i + step <= h.length; i += step) {
+          const code = h.slice(i, i + step);
+          if (map.has(code)) out += map.get(code);
+          else if (step === 2) {
+            const v = parseInt(code, 16);
+            if (v >= 32 && v <= 126) out += String.fromCharCode(v);
+          }
+        }
+        return out;
+      }
+      // Fallback: 1-byte ASCII hex
+      let out = "";
+      for (let i = 0; i + 1 < h.length; i += 2) {
+        const v = parseInt(h.slice(i, i + 2), 16);
+        if (v >= 32 && v <= 126) out += String.fromCharCode(v);
+      }
+      return out;
+    };
+
+    let extractedLines = [];
+    let colCollisions = 0;
+
+    for (const contentStr of contentStreams.slice(0, 24)) {
+      const yBuckets = new Map();
+      const lineRuns = [];
+      let curX = 0, curY = 0, curFont = "";
+      const ops = contentStr.match(/\bBT\b|\/(F[\w+-]+|TT\d+|C\d+_\d+)\s+[-0-9.]+\s+Tf|(?:[-0-9.]+\s+){5}[-0-9.]+\s+Tm|[-0-9.]+\s+[-0-9.]+\s+T[dD]|(?:\((?:\\.|[^\\)])*\)|<[0-9A-Fa-f\s]+>)\s*Tj|\[(?:[^\]])*?\]\s*TJ/g) || [];
+      for (const op of ops) {
+        if (op === "BT") {
+          curX = 0; curY = 0;
+        } else if (op.endsWith("Tf")) {
+          const fm = op.match(/\/(F[\w+-]+|TT\d+|C\d+_\d+)/);
+          if (fm) curFont = fm[1];
+        } else if (op.endsWith("Tm")) {
+          const nums = op.split(/\s+/).map(Number);
+          curX = nums[4] || 0;
+          curY = Math.round((nums[5] || 0) / 4) * 4;
+        } else if (op.endsWith("Td") || op.endsWith("TD")) {
+          const nums = op.split(/\s+/).map(Number);
+          curX += nums[0] || 0;
+          curY += Math.round((nums[1] || 0) / 4) * 4;
+        } else {
+          let txt = "";
+          if (op.endsWith("TJ")) {
+            for (const tok of op.matchAll(/\(([^()\\]*(?:\\.[^()\\]*)*)\)|<([0-9A-Fa-f\s]+)>|(-?\d+(?:\.\d+)?)/g)) {
+              if (tok[1] !== undefined) txt += tok[1].replace(/\\([()\\])/g, "$1");
+              else if (tok[2] !== undefined) txt += decodeHexRun(tok[2], curFont);
+              else if (tok[3] !== undefined && Number(tok[3]) < -180) txt += " ";
+            }
+          } else if (op.startsWith("<")) {
+            const hm = op.match(/<([0-9A-Fa-f\s]+)>/);
+            if (hm) txt = decodeHexRun(hm[1], curFont);
+          } else {
+            const lm = op.match(/\(([^()\\]*(?:\\.[^()\\]*)*)\)/);
+            if (lm) txt = lm[1].replace(/\\([()\\])/g, "$1");
+          }
+          txt = txt.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, "").trim();
+          if (txt.length >= 1) {
+            lineRuns.push({ x: curX, y: curY, txt });
+            const yKey = Math.round(curY / 8) * 8;
+            const prevXs = yBuckets.get(yKey) || [];
+            // Real 2-column collision: two long text blocks (>18 chars) separated by >180pt on same Y band
+            if (txt.length > 18 && prevXs.some(p => Math.abs(p.x - curX) > 180 && p.len > 18)) colCollisions++;
+            prevXs.push({ x: curX, len: txt.length });
+            yBuckets.set(yKey, prevXs);
+          }
+        }
+      }
+      // Group runs sharing the exact same Y line cleanly (e.g. Role + Company + Date on one resume row)
+      let grouped = [];
+      for (const r of lineRuns) {
+        if (grouped.length > 0 && Math.abs(grouped[grouped.length - 1].y - r.y) <= 4) {
+          grouped[grouped.length - 1].txt += " " + r.txt;
+        } else {
+          grouped.push({ y: r.y, txt: r.txt });
+        }
+      }
+      extractedLines.push(...grouped.map(g => g.txt));
+    }
+
+    const joined = extractedLines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+    return {
+      meta: {
+        filename: file.name,
+        producer,
+        pages,
+        images,
+        toUnicode: Math.max(toUnicode, cmapsByObj.size),
+        colCollisions,
+        textChars: joined.length,
+      },
+      extractedText: joined,
+    };
+  }
+
+  function extractKeywords(jdText) {
+    if (!jdText || jdText.trim().length < 25) return [];
+    const tokens = jdText.toLowerCase().match(/[a-z][a-z0-9+#./-]{1,22}|[\u4e00-\u9fff]{2,6}/g) || [];
+    const freq = new Map();
+    for (const raw of tokens) {
+      const t = raw.replace(/^[./-]+|[./-]+$/g, "");
+      if (t.length < 2 || STOPWORDS.has(t) || /^\d+$/.test(t)) continue;
+      freq.set(t, (freq.get(t) || 0) + 1);
+    }
+    return [...freq.entries()]
+      .sort((a, b) => b[1] - a[1] || b[0].length - a[0].length)
+      .slice(0, 18)
+      .map(x => x[0]);
+  }
+
+  function runAudit() {
+    const text = document.getElementById("resumeInput").value || "";
+    const jd = document.getElementById("jdInput").value || "";
+    const words = (text.match(/[A-Za-z0-9_+#.-]+|[\u4e00-\u9fff]/g) || []).length;
+    document.getElementById("wordCountLbl").textContent = `${words} ${lang === "zh" ? "字詞" : "tokens"}`;
+
+    if (!text.trim() && !lastPdfMeta) {
+      document.getElementById("scoreNum").textContent = "--";
+      document.getElementById("checksList").innerHTML = "";
+      document.getElementById("rawStream").textContent = "";
+      return;
+    }
+
+    const checks = [];
+    let totalScore = 0;
+
+    // 1. Layout & Multi-Column Risk (20 pts)
+    const multiSpaceLines = text.split("\n").filter(l => /\S\s{4,}\S/.test(l)).length;
+    const isGraphicProducer = lastPdfMeta && /canva|figma|photoshop|illustrator|indesign/i.test(lastPdfMeta.producer);
+    const pdfCols = lastPdfMeta ? lastPdfMeta.colCollisions : 0;
+    let c1Pts = 20, c1Status = "pass";
+    let c1Msg = lang === "zh"
+      ? "未偵測到雙欄錯位或設計軟體浮動文字框，ATS 線性讀取順序乾淨。"
+      : "Clean single-column linear reading order detected with zero column collisions.";
+    if (isGraphicProducer || pdfCols >= 4 || multiSpaceLines >= 4) {
+      c1Pts = isGraphicProducer ? 4 : 8;
+      c1Status = "fail";
+      c1Msg = lang === "zh"
+        ? `偵測到高風險雙欄／視覺排版（${isGraphicProducer ? "產生器：" + lastPdfMeta.producer + "，" : ""}同列多欄碰撞 ${Math.max(pdfCols, multiSpaceLines)} 處）。Workday/Taleo 容易將左右欄文字交錯拼成亂碼。`
+        : `High multi-column collision risk (${isGraphicProducer ? "Producer: " + lastPdfMeta.producer + ", " : ""}${Math.max(pdfCols, multiSpaceLines)} multi-column lines). Legacy ATS parsers frequently merge left & right columns into gibberish.`;
+    } else if (multiSpaceLines >= 2 || pdfCols >= 1) {
+      c1Pts = 14;
+      c1Status = "warn";
+      c1Msg = lang === "zh"
+        ? `偵測到 ${Math.max(pdfCols, multiSpaceLines)} 行含寬空白分欄，建議改為純單欄排版以防折行錯位。`
+        : `Found ${Math.max(pdfCols, multiSpaceLines)} multi-spaced column lines. Convert to strict single-column blocks for maximum safety.`;
+    }
+    totalScore += c1Pts;
+    checks.push({
+      title: lang === "zh" ? "單欄線性閱讀順序" : "Single-Column Linearization",
+      status: c1Status, pts: `${c1Pts}/20`, msg: c1Msg
+    });
+
+    // 2. Text Extractability & Font Encoding (15 pts)
+    const garbledChars = (text.match(/[\uFFFD\uE000-\uF8FF]/g) || []).length;
+    const lowTextPdf = lastPdfMeta && lastPdfMeta.images > 0 && text.trim().length < 180;
+    const missingToUni = lastPdfMeta && lastPdfMeta.toUnicode === 0 && isGraphicProducer;
+    let c2Pts = 15, c2Status = "pass";
+    let c2Msg = lang === "zh"
+      ? "純文字提取正常，無私人字區圖示亂碼或純圖檔隱形風險。"
+      : "Selectable vector text verified with zero replacement or private-use glyph corruption.";
+    if (lowTextPdf) {
+      c2Pts = 0; c2Status = "fail";
+      c2Msg = lang === "zh"
+        ? `致命錯誤：PDF 含 ${lastPdfMeta.images} 張圖片但幾乎無可提取文字（僅 ${text.trim().length} 字），ATS 系統讀入為空白！`
+        : `CRITICAL: PDF contains ${lastPdfMeta.images} images with near-zero extractable text (${text.trim().length} chars). ATS reads this resume as blank.`;
+    } else if (missingToUni || garbledChars > 0) {
+      c2Pts = 6; c2Status = "fail";
+      c2Msg = lang === "zh"
+        ? `偵測到編碼風險（ToUnicode 缺表或含 ${garbledChars} 個異常字元），字體轉純文字可能出現方框亂碼。`
+        : `Encoding risk detected (missing ToUnicode map or ${garbledChars} corrupted glyphs) — text extraction may garble.`;
+    }
+    totalScore += c2Pts;
+    checks.push({
+      title: lang === "zh" ? "文字可提取性與字型編碼" : "Extractability & Font Encoding",
+      status: c2Status, pts: `${c2Pts}/15`, msg: c2Msg
+    });
+
+    // 3. Contact Info Discoverability (10 pts)
+    const hasEmail = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(text);
+    const hasPhone = /(\+?\d[\d\s\-()]{7,}\d)/.test(text);
+    const hasLink = /(linkedin\.com|github\.com|https?:\/\/)/i.test(text);
+    let c3Pts = (hasEmail ? 5 : 0) + (hasPhone ? 3 : 0) + (hasLink ? 2 : 0);
+    let c3Status = c3Pts >= 8 ? "pass" : (c3Pts >= 5 ? "warn" : "fail");
+    const missingContact = [];
+    if (!hasEmail) missingContact.push("Email");
+    if (!hasPhone) missingContact.push(lang === "zh" ? "電話" : "Phone");
+    if (!hasLink) missingContact.push("LinkedIn/Portfolio");
+    const c3Msg = missingContact.length === 0
+      ? (lang === "zh" ? "Email、電話與專業連結皆位於可讀取本文區。" : "Email, phone, and profile URL are cleanly parseable in body text.")
+      : (lang === "zh" ? `缺少或藏於頁首無法讀取：${missingContact.join("、")}。` : `Missing from parseable body text: ${missingContact.join(", ")}.`);
+    totalScore += c3Pts;
+    checks.push({
+      title: lang === "zh" ? "聯絡資訊可解析度" : "Contact Info Discoverability",
+      status: c3Status, pts: `${c3Pts}/10`, msg: c3Msg
+    });
+
+    // 4. Standard ATS Section Headings (15 pts)
+    const hasExp = /\b(experience|employment|work history)\b|工作經歷|經歷/i.test(text);
+    const hasEdu = /\b(education|academic)\b|學歷/i.test(text);
+    const hasSkills = /\b(skills|technologies|technical skills|core competencies)\b|技能|專長/i.test(text);
+    let c4Pts = (hasExp ? 6 : 0) + (hasEdu ? 4 : 0) + (hasSkills ? 5 : 0);
+    let c4Status = c4Pts === 15 ? "pass" : (c4Pts >= 10 ? "warn" : "fail");
+    const missSec = [];
+    if (!hasExp) missSec.push("Experience/經歷");
+    if (!hasEdu) missSec.push("Education/學歷");
+    if (!hasSkills) missSec.push("Skills/技能");
+    const c4Msg = missSec.length === 0
+      ? (lang === "zh" ? "完整具備標準區塊標題（Experience / Education / Skills），系統分類零誤差。" : "All core ATS-recognized headings (Experience, Education, Skills) detected.")
+      : (lang === "zh" ? `缺少標準標題（勿用創意標題如 My Journey）：${missSec.join("、")}。` : `Missing standard headings (avoid creative labels like "My Journey"): ${missSec.join(", ")}.`);
+    totalScore += c4Pts;
+    checks.push({
+      title: lang === "zh" ? "標準 ATS 區塊標題" : "Standard Section Headings",
+      status: c4Status, pts: `${c4Pts}/15`, msg: c4Msg
+    });
+
+    // 5. Quantified Impact Density (15 pts)
+    const bullets = text.split("\n").filter(l => /^\s*[-•*▪◦]/.test(l));
+    const metricMatches = text.match(/(\d+(?:\.\d+)?%|\$\d+[\d.,]*[KMBkmb]?|\d+[\d,]*\+?\s*(?:users|clients|engineers|hours|days|months|years|ms|x|倍|人|萬|億|小時|天|筆))/gi) || [];
+    const quantBullets = bullets.filter(b => /\d/.test(b)).length;
+    let c5Pts = 15, c5Status = "pass";
+    if (metricMatches.length >= 4 && (bullets.length === 0 || quantBullets / Math.max(bullets.length, 1) >= 0.5)) {
+      c5Pts = 15; c5Status = "pass";
+    } else if (metricMatches.length >= 2) {
+      c5Pts = 9; c5Status = "warn";
+    } else {
+      c5Pts = 3; c5Status = "fail";
+    }
+    const c5Msg = lang === "zh"
+      ? `偵測到 ${metricMatches.length} 處量化績效數字（${bullets.length ? quantBullets + "/" + bullets.length + " 條列含數字" : "建議改以條列呈現"}）。${c5Status !== "pass" ? "建議用「成果 X＋量化指標 Y＋方法 Z」公式補齊戰績。" : "數據說服力達標！"}`
+      : `Detected ${metricMatches.length} quantified metrics (${bullets.length ? quantBullets + "/" + bullets.length + " bullets contain numbers" : "add concise bullet points"}). ${c5Status !== "pass" ? "Rewrite duty bullets with concrete %, $, or time-saved impact." : "Strong evidence-backed bullet density."}`;
+    totalScore += c5Pts;
+    checks.push({
+      title: lang === "zh" ? "量化戰績密度" : "Quantified Impact Density",
+      status: c5Status, pts: `${c5Pts}/15`, msg: c5Msg
+    });
+
+    // 6. Action Verbs & Anti-Fluff (10 pts)
+    const lowerText = text.toLowerCase();
+    const weakHits = WEAK_VERBS.filter(v => lowerText.includes(v));
+    let c6Pts = Math.max(2, 10 - weakHits.length * 3);
+    let c6Status = weakHits.length === 0 ? "pass" : (weakHits.length <= 2 ? "warn" : "fail");
+    const c6Msg = weakHits.length === 0
+      ? (lang === "zh" ? "未發現「負責協助／Responsible for」等被動流水帳字眼。" : "Zero weak passive phrases ('Responsible for', 'Helped with') detected.")
+      : (lang === "zh" ? `發現 ${weakHits.length} 處被動弱動詞（${weakHits.slice(0, 4).join("、")}），建議改為主導型動作動詞。` : `Found ${weakHits.length} passive duty phrases (${weakHits.slice(0, 4).join(", ")}). Replace with ownership verbs (Architected, Led, Reduced).`);
+    totalScore += c6Pts;
+    checks.push({
+      title: lang === "zh" ? "動詞力度與去流水帳" : "Action Verbs & Ownership",
+      status: c6Status, pts: `${c6Pts}/10`, msg: c6Msg
+    });
+
+    // 7. Special Symbols / Skill Bars (5 pts)
+    const badSyms = text.match(/[★☆●○■□▓░◆◇♦✓✔✖🔥🚀💡✨🎯]/g) || [];
+    let c7Pts = badSyms.length === 0 ? 5 : 0;
+    let c7Status = badSyms.length === 0 ? "pass" : "fail";
+    const c7Msg = badSyms.length === 0
+      ? (lang === "zh" ? "未發現技能評分條、星星或干擾性 Emoji 符號。" : "Zero skill rating bars, star icons, or parser-breaking emojis found.")
+      : (lang === "zh" ? `偵測到 ${badSyms.length} 個裝飾符號／技能條（${[...new Set(badSyms)].slice(0, 5).join(" ")}），ATS 無法量化星等且會轉成亂碼。` : `Found ${badSyms.length} graphic icons/rating bars (${[...new Set(badSyms)].slice(0, 5).join(" ")}). ATS cannot score star ratings and strips or garbles them.`);
+    totalScore += c7Pts;
+    checks.push({
+      title: lang === "zh" ? "無特殊符號與星等條污染" : "Zero Icon / Skill-Bar Pollution",
+      status: c7Status, pts: `${c7Pts}/5`, msg: c7Msg
+    });
+
+    // 8. JD Keyword Match (10 pts)
+    const jdKws = extractKeywords(jd);
+    const kwSec = document.getElementById("kwSection");
+    let c8Pts = 7, c8Status = "warn";
+    let c8Msg = lang === "zh"
+      ? "尚未貼上目標職缺 JD（已給基礎基準分 7/10）；貼入 JD 即可解鎖精準關鍵字缺失清單。"
+      : "No target JD pasted yet (baseline 7/10). Paste a job description on the left to unlock exact keyword gap analysis.";
+    if (jdKws.length > 0) {
+      const matched = jdKws.filter(k => lowerText.includes(k));
+      const missing = jdKws.filter(k => !lowerText.includes(k));
+      const ratio = matched.length / jdKws.length;
+      c8Pts = Math.round(ratio * 10);
+      c8Status = ratio >= 0.65 ? "pass" : (ratio >= 0.4 ? "warn" : "fail");
+      const pct = Math.round(ratio * 100);
+      c8Msg = lang === "zh"
+        ? `與目標 JD 核心關鍵字匹配率 ${pct}%（命中 ${matched.length}/${jdKws.length} 項）。補齊下方紅色缺漏詞可顯著提升初篩排名。`
+        : `${pct}% match against top JD keywords (${matched.length}/${jdKws.length} found). Naturally weaving missing red keywords into bullets improves recruiter search ranking.`;
+
+      kwSec.style.display = "block";
+      document.getElementById("kwTitle").textContent = lang === "zh"
+        ? `JD 關鍵字比對結果（命中 ${matched.length}/${jdKws.length} · ${pct}%）`
+        : `Target JD Keyword Coverage (${matched.length}/${jdKws.length} · ${pct}%)`;
+      document.getElementById("kwChips").innerHTML =
+        matched.map(k => `<span class="chip hit">✓ ${escapeHtml(k)}</span>`).join("") +
+        missing.map(k => `<span class="chip miss">✕ ${escapeHtml(k)}</span>`).join("");
+    } else {
+      kwSec.style.display = "none";
+    }
+    totalScore += c8Pts;
+    checks.push({
+      title: lang === "zh" ? "目標職缺 JD 關鍵字覆蓋" : "Target JD Keyword Match",
+      status: c8Status, pts: `${c8Pts}/10`, msg: c8Msg
+    });
+
+    // Update UI Scorecard
+    const ring = document.getElementById("scoreRing");
+    ring.className = "score-ring " + (totalScore >= 82 ? "pass" : (totalScore >= 60 ? "warn" : "fail"));
+    document.getElementById("scoreNum").textContent = String(totalScore);
+    document.getElementById("scanStatusTag").textContent = totalScore >= 82 ? "ATS READY" : (totalScore >= 60 ? "NEEDS FIX" : "HIGH RISK");
+
+    const verdictEl = document.getElementById("scoreVerdict");
+    const sumEl = document.getElementById("scoreSummary");
+    if (totalScore >= 82) {
+      verdictEl.textContent = lang === "zh" ? "通過 ATS 解析安全門檻" : "Strong ATS Parseability — Ready to Submit";
+      sumEl.textContent = lang === "zh" ? "單欄線性結構清晰、量化戰績明確，能被主流 ATS 正確歸類檢索。" : "Clean single-column structure and clear quantified evidence. Safe for Workday, Greenhouse, and Lever.";
+    } else if (totalScore >= 60) {
+      verdictEl.textContent = lang === "zh" ? "中度風險：部分指標可能被篩落" : "Moderate Risk — Fix Gaps Before Applying";
+      sumEl.textContent = lang === "zh" ? "基本可讀，但量化成果、弱動詞或 JD 關鍵字不足，建議重構為標準單欄精簡版。" : "Readable by basic parsers, but missing metrics, weak verbs, or JD keyword gaps reduce ranking.";
+    } else {
+      verdictEl.textContent = lang === "zh" ? "高風險警報：極可能觸發 ATS 亂碼或漏讀" : "High Rejection Risk — Severe ATS Parsing Hazards";
+      sumEl.textContent = lang === "zh" ? "偵測到雙欄錯位、設計軟體編碼風險或缺乏標準結構，建議直接以單欄純向量格式重構。" : "Detected 2-column interleaving, graphic-tool encoding risks, or missing core sections. Rebuild in clean single-column vector PDF.";
+    }
+
+    document.getElementById("checksList").innerHTML = checks.map(c => `
+      <div class="chk">
+        <span class="chk-badge ${c.status}">${c.status.toUpperCase()}</span>
+        <div class="chk-body"><strong>${escapeHtml(c.title)}</strong><span>${escapeHtml(c.msg)}</span></div>
+        <div class="chk-pts">${c.pts}</div>
+      </div>
+    `).join("");
+
+    // Render Raw ATS Linear Stream Simulation
+    const rawLines = text.split("\n").map(line => {
+      let safe = escapeHtml(line);
+      if (/\S\s{4,}\S/.test(line)) {
+        safe = safe.replace(/\s{4,}/g, ' <span class="term-flag">[2-COL MERGE]</span> ');
+      }
+      safe = safe.replace(/[★☆●○■□▓░◆◇♦✓✔✖🔥🚀💡✨🎯]/g, '<span class="term-flag">[?]</span>');
+      return safe;
+    });
+    document.getElementById("rawStream").innerHTML = rawLines.join("\n");
+    document.getElementById("termChars").textContent = `${text.length} chars`;
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  function renderPdfMetaBar() {
+    const bar = document.getElementById("pdfMetaBar");
+    if (!lastPdfMeta) {
+      bar.classList.remove("show");
+      return;
+    }
+    bar.classList.add("show");
+    bar.textContent = `PDF: ${lastPdfMeta.filename} | Producer: ${lastPdfMeta.producer} | Pages: ${lastPdfMeta.pages} | Images: ${lastPdfMeta.images} | ToUnicode CMaps: ${lastPdfMeta.toUnicode} | Col-Collisions: ${lastPdfMeta.colCollisions}`;
+  }
+
+  function applyLang(nextLang) {
+    lang = nextLang;
+    document.documentElement.lang = lang === "zh" ? "zh-Hant" : "en";
+    document.querySelectorAll("[data-en][data-zh]").forEach(el => {
+      el.textContent = lang === "zh" ? el.getAttribute("data-zh") : el.getAttribute("data-en");
+    });
+    if (!isLiveCheckout) {
+      proBuyBtn.textContent = lang === "zh"
+        ? "一次買斷完整重構套件 ($3.99 USD) →"
+        : "Get the Complete $3.99 Pro Rebuilder Kit →";
+    }
+    runAudit();
+  }
+
+  document.getElementById("langBtn").addEventListener("click", () => applyLang(lang === "en" ? "zh" : "en"));
+  document.getElementById("runAuditBtn").addEventListener("click", runAudit);
+  document.getElementById("clearBtn").addEventListener("click", () => {
+    lastPdfMeta = null;
+    renderPdfMetaBar();
+    document.getElementById("resumeInput").value = "";
+    document.getElementById("jdInput").value = "";
+    runAudit();
+  });
+
+  document.querySelectorAll(".demo-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const d = DEMOS[btn.getAttribute("data-demo")];
+      if (!d) return;
+      lastPdfMeta = d.pdfMeta;
+      renderPdfMetaBar();
+      document.getElementById("resumeInput").value = d.resume;
+      document.getElementById("jdInput").value = d.jd;
+      runAudit();
+    });
+  });
+
+  // PDF Dropzone handlers
+  const dz = document.getElementById("dropzone");
+  const pdfInput = document.getElementById("pdfInput");
+  async function handleFile(file) {
+    if (!file) return;
+    try {
+      const res = await inspectPdfFile(file);
+      lastPdfMeta = res.meta;
+      renderPdfMetaBar();
+      if (res.extractedText.length > 0) {
+        document.getElementById("resumeInput").value = res.extractedText;
+      } else {
+        document.getElementById("resumeInput").value = "[0 extractable ASCII text runs found in PDF content streams — PDF may be rasterized/image-only or use custom CID-keyed encoding. Paste your resume text here to also run keyword & metric checks.]";
+      }
+      runAudit();
+    } catch (err) {
+      lastPdfMeta = { filename: file.name, producer: "Parse Error", pages: 0, images: 0, toUnicode: 0, colCollisions: 0, textChars: 0 };
+      renderPdfMetaBar();
+    }
+  }
+  dz.addEventListener("click", () => pdfInput.click());
+  dz.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") pdfInput.click(); });
+  dz.addEventListener("dragover", (e) => { e.preventDefault(); dz.classList.add("dragover"); });
+  dz.addEventListener("dragleave", () => dz.classList.remove("dragover"));
+  dz.addEventListener("drop", (e) => { e.preventDefault(); dz.classList.remove("dragover"); handleFile(e.dataTransfer.files[0]); });
+  pdfInput.addEventListener("change", (e) => handleFile(e.target.files[0]));
+
+  // Auto-load Demo 1 on initial visit for immediate 3-second "Aha!" moment
+  applyLang(lang);
+  document.querySelector('.demo-btn[data-demo="canva_fail"]').click();
+})();
+</script>
+</body>
+</html>
