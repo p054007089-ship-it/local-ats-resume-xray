@@ -4,7 +4,7 @@
 [![Bundle Size: 60.8 KB](https://img.shields.io/badge/Single_File-60.8_KB_Zero_CDN-blue.svg)](#quick-start)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](#license)
 
-> **Weekend Launch Offer (Auto-Applied via Links Below):** Code `LAUNCH` automatically discounts the optional **ATS-Proof Resume Rebuilder Kit from `$3.99` to `$2.49`** at checkout.
+> **Launch Offer (Auto-Applied via Links Below):** Code `LAUNCH` automatically discounts the optional **ATS-Proof Resume Rebuilder Kit from `$3.99` to `$2.49`** at checkout.
 
 Stop uploading your personal resume (phone number, address, work history) to ad-heavy "free ATS checker" websites. **Local ATS Resume X-Ray** is a **60.8 KB zero-dependency, single-file HTML/JS binary PDF parser** that runs 100% inside your browser — showing you the exact scrambled text an Applicant Tracking System extracts in under 1 second.
 
